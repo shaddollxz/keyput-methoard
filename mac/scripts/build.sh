@@ -2,9 +2,9 @@
 
 rm -rf ".build"
 
-swift build --disable-sandbox -c release
+swift build --disable-sandbox -c release --arch arm64
 
-bin_path=$(swift build --disable-sandbox -c release --show-bin-path)
+bin_path=$(swift build --disable-sandbox -c release --arch arm64 --show-bin-path)
 
 rm -rf "../keyput-methoard-scripts"
 
