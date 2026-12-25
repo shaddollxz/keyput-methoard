@@ -5,15 +5,15 @@ output="karabiner.edn"
 input="main.edn"
 zip="keyput-methoard-mac.zip"
 
-pwd=$(dirname $0)
+cd "$(dirname "$0")"
 
-cd "$pwd/scripts"
+cd scripts
 sh build.sh
 
 cd ..
 
-rm $zip
-rm $output
+rm -f "$zip"
+rm -f "$output"
 
 getFileData() {
     local path=$1
