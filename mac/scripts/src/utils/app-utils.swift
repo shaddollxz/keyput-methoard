@@ -7,6 +7,7 @@ public struct WindowMessage {
     public let name: String
     public let pid: pid_t
     public let isFullScreen: Bool
+    public let windowElement: AXUIElement
 }
 
 public enum ApplicationErrors: Error, LocalizedError {
@@ -34,72 +35,56 @@ public func getActiveApplicationWindowInfo() -> Result<WindowMessage, Error> {
     var value: AnyObject?
 
     // 获取主窗口
-    if AXUIElementCopyAttributeValue(appElement, kAXMainWindowAttribute as CFString, &value)
-        == .success
-    {
-        if let window = value as! AXUIElement? {
-            // 获取窗口位置
-            var positionValue: AnyObject?
-            var windowPosition = CGPoint.zero
-            if AXUIElementCopyAttributeValue(
-                window, kAXPositionAttribute as CFString, &positionValue) == .success
-            {
-                if let position = positionValue as! AXValue?,
-                    AXValueGetType(position) == .cgPoint
-                {
-                    AXValueGetValue(position, AXValueGetType(position), &windowPosition)
-                }
-            }
-
-            // 获取窗口大小
-            var sizeValue: AnyObject?
-            var windowSize = CGSize.zero
-            if AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &sizeValue)
-                == .success
-            {
-                if let size = sizeValue as! AXValue?,
-                    AXValueGetType(size) == .cgSize
-                {
-                    AXValueGetValue(size, AXValueGetType(size), &windowSize)
-                }
-            }
-
-            do {
-                let isFullScreen = try runAppleScript(
-                    // 通过菜单栏有没有缩小按钮来判断应用是否全屏幕
-                    source: """
-                        tell application "System Events"
-                            tell process "\(appName)"
-                                set fullscreenButton to value of attribute "AXMinimizeButton" of front window
-                                if fullscreenButton is missing value then
-                                    return true
-                                else
-                                    return false
-                                end if
-                            end tell
-                        end tell
-                        """
-                ).get().booleanValue
-
-                return .success(
-                    WindowMessage(
-                        rect: CGRect(
-                            x: windowPosition.x,
-                            y: windowPosition.y,
-                            width: windowSize.width,
-                            height: windowSize.height
-                        ),
-                        name: appName,
-                        pid: processId,
-                        isFullScreen: isFullScreen
-                    )
-                )
-            } catch _ {
-                return .failure(ApplicationErrors.cantGetAppInfo)
-            }
-
-        }
+    guard
+        AXUIElementCopyAttributeValue(appElement, kAXMainWindowAttribute as CFString, &value)
+            == .success,
+        let window = value as! AXUIElement?
+    else {
+        return .failure(ApplicationErrors.cantGetAppInfo)
     }
 
-    return .failure(ApplicationErrors.cantGetAppInfo)
+    // 获取窗口位置
+    var positionValue: AnyObject?
+    var windowPosition = CGPoint.zero
+    guard
+        AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &positionValue)
+            == .success,
+        let position = positionValue as! AXValue?,
+        AXValueGetType(position) == .cgPoint
+    else {
+        return .failure(ApplicationErrors.cantGetAppInfo)
+    }
+    AXValueGetValue(position, .cgPoint, &windowPosition)
+
+    // 获取窗口大小
+    var sizeValue: AnyObject?
+    var windowSize = CGSize.zero
+    guard
+        AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &sizeValue) == .success,
+        let size = sizeValue as! AXValue?,
+        AXValueGetType(size) == .cgSize
+    else {
+        return .failure(ApplicationErrors.cantGetAppInfo)
+    }
+    AXValueGetValue(size, .cgSize, &windowSize)
+
+    // 获取全屏状态
+    var fullScreenValue: AnyObject?
+    AXUIElementCopyAttributeValue(window, "AXFullScreen" as CFString, &fullScreenValue)
+    let isFullScreen = (fullScreenValue as? Bool) ?? false
+
+    return .success(
+        WindowMessage(
+            rect: CGRect(
+                x: windowPosition.x,
+                y: windowPosition.y,
+                width: windowSize.width,
+                height: windowSize.height
+            ),
+            name: appName,
+            pid: processId,
+            isFullScreen: isFullScreen,
+            windowElement: window
+        )
+    )
 }

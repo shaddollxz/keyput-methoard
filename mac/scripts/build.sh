@@ -1,11 +1,15 @@
+#!/bin/bash
+
 rm -rf ".build"
 
-swift build -c 'release'
+swift build --disable-sandbox -c release
+
+bin_path=$(swift build --disable-sandbox -c release --show-bin-path)
 
 rm -rf "../keyput-methoard-scripts"
 
 mkdir "../keyput-methoard-scripts"
 
-cp .build/arm64-apple-macosx/release/move-mouse-to-last-screen ../keyput-methoard-scripts
-cp .build/arm64-apple-macosx/release/move-mouse-to-next-screen ../keyput-methoard-scripts
-cp .build/arm64-apple-macosx/release/move-app ../keyput-methoard-scripts
+cp "$bin_path/move-mouse-to-last-screen" ../keyput-methoard-scripts
+cp "$bin_path/move-mouse-to-next-screen" ../keyput-methoard-scripts
+cp "$bin_path/move-app" ../keyput-methoard-scripts
